@@ -153,8 +153,8 @@ std::vector<double> rosenbrockDeriv(const std::vector<double> &indep,
   return result;
 }
 
-template <typename T> std::vector<T> expsinlog(const std::vector<T> &indep) {
-  T result = sin(exp(indep[0])) + log(indep[0] * indep[0] + 1.0);
+template <typename T> std::vector<T> explog(const std::vector<T> &indep) {
+  T result = exp(indep[0]) + log(indep[0] * indep[0] + 1.0);
   return {result};
 }
 
@@ -186,13 +186,13 @@ std::vector<double> expsinlogDeriv(const std::vector<double> &indep,
 }
 
 template <typename T> std::vector<T> Cosines(const std::vector<T> &indep) {
-  std::vector<T> result;
+  std::vector<T> result(indep.size());
   for (size_t i = 0; i < indep.size(); i++) {
     T sum{0};
     for (size_t j = 0; j <= i; j++) {
       sum += indep[j];
     }
-    result.push_back(cos(sum) * indep[i]);
+    result[i] = cos(sum) * indep[i];
   }
   return result;
 }

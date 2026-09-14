@@ -7,6 +7,16 @@
 #include <unordered_map>
 #include <vector>
 
+#if __linux__
+static std::string OPERATING_SYSTEM = "Linux";
+#elif _WIN32
+static std::string OPERATING_SYSTEM = "Windows";
+#elif __APPLE__
+static std::string OPERATING_SYSTEM = "MacOS";
+#else
+static std::string OPERATING_SYSTEM = "unknown OS";
+#endif
+
 bool qualityControl(std::vector<double> &improvements,
                     double improvement_threshold) {
   double sum_improv{0.0};
@@ -100,8 +110,9 @@ struct BenchmarkData {
   }
   bool comparable(const BenchmarkData &other) const {
     for (size_t i = 0; i < categories.size(); i++) {
-      if (categories[i] != other.categories[i])
+      if (categories[i] != other.categories[i]) {
         return false;
+      }
     }
     for (const auto &[key, value] : function_data_map) {
       if (!other.function_data_map.contains(key)) {
@@ -145,7 +156,7 @@ struct BenchmarkData {
     if (!std::filesystem::exists(outputFilePath)) {
       std::ofstream file(outputFilePath);
       if (file.is_open()) {
-        file << "# Benchmark comparison." << std::endl;
+        file << "# Benchmark comparison on " << OPERATING_SYSTEM << std::endl;
         file.close();
       } else {
         std::cerr << "Error: Could not create the output file: "
@@ -250,6 +261,8 @@ struct BenchmarkData {
     }
 
     if (!toleranceCheck(*this, other)) {
+      std::cout << "Comparison tables failed tolerance check for errors."
+                << std::endl;
       return false;
     }
 
@@ -267,8 +280,8 @@ int main(int argc, char *argv[]) {
   std::filesystem::path baseline;
   std::filesystem::path update;
   std::filesystem::path savedir = std::filesystem::current_path();
-  double tol;
-  double improvement_threshold;
+  double tol{1e-8};
+  double improvement_threshold{0.05};
 
   for (int i = 1; i < argc; ++i) {
     std::string_view arg = argv[i];
@@ -338,11 +351,16 @@ int main(int argc, char *argv[]) {
     }
   }
 
+  if (baseline.empty()) {
+    std::cerr << "No baseline given. Comparison not possible. Terminating.\n";
+  }
   BenchmarkData basedata(baseline);
+  if (update.empty()) {
+    std::cerr << "No update given. Comparison not possible. Terminating.\n";
+  }
   BenchmarkData updatedata(update);
 
-  bool verdict;
-  verdict = basedata.compare(updatedata, savedir, improvement_threshold);
+  bool verdict = basedata.compare(updatedata, savedir, improvement_threshold);
 
   if (verdict) {
     std::cout << "Improvements were made." << std::endl;
