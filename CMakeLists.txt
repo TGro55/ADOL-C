@@ -109,6 +109,9 @@ option(ENABLE_CLANG_TIDY "Run clang-tidy during ADOL-C builds" FALSE)
 add_feature_info(ENABLE_CLANG_TIDY ENABLE_CLANG_TIDY
                  "run clang-tidy during ADOL-C builds")
 
+# build benchmark for ADOL-C
+option(ENABLE_BENCH "Build the ADOL-C benchmark" OFF)
+
 
 # definition of library target
 # ----------------------------

@@ -34,62 +34,34 @@ jobs:
         run: |
           cmake -S current -B build-current \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=$PWD/install-current
+            -DENABLE_BENCH=1
 
           cmake --build build-current -j$(nproc)
-          cmake --install build-current
 
       - name: Build master branch
         run: |
           cmake -S master -B build-master \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=$PWD/install-master
+            -DENABLE_BENCH=1
 
           cmake --build build-master -j$(nproc)
-          cmake --install build-master
-
-      - name: Build benchmark against current branch
-        run: |
-          g++ current/ADOL-C/benchmark/benchmark.cpp \
-            -std=c++20 \
-            -Iinstall-current/include \
-            -Linstall-current/lib \
-            -Wl,-rpath,$PWD/install-current/lib \
-            -ladolc \
-            -o benchmark-current
-
-      - name: Build benchmark against master
-        run: |
-          g++ current/ADOL-C/benchmark/benchmark.cpp \
-            -std=c++20 \
-            -Iinstall-master/include \
-            -Linstall-master/lib \
-            -Wl,-rpath,$PWD/install-master/lib \
-            -ladolc \
-            -o benchmark-master
-        
-      - name: Build benchmark comparator
-        run: |
-          g++ current/ADOL-C/benchmark/compareBenchmarks.cpp \
-            -std=c++20 \
-            -o compareBenchmarks 
 
       - name: Run current benchmark
         run: |
           echo "===== Current branch ====="
-          ./benchmark-current -o current_branch.txt
+          ./build-current/benchmark/benchmark -o current_branch.txt
 
       - name: Run master benchmark
         run: |
           echo "===== Master branch ====="
-          ./benchmark-master -o master_branch.txt
+          ./build-master/benchmark/benchmark -o master_branch.txt
       
       - name: Compare Benchmarks
         id: compare
         run: |
           set +e
 
-          ./compareBenchmarks \
+          ./build-current/benchmark/compareBenchmarks \
           -baseline master_branch.txt \
           -update current_branch.txt
 
