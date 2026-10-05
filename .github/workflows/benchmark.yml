@@ -34,7 +34,8 @@ jobs:
         run: |
           cmake -S current -B build-current \
             -DCMAKE_BUILD_TYPE=Release \
-            -DENABLE_BENCH=1
+            -DENABLE_BENCH=1 \
+            -DBENCHMARK_RESULTS_DIR=$PWD/benchmark-results
 
           cmake --build build-current -j$(nproc)
 
@@ -42,7 +43,8 @@ jobs:
         run: |
           cmake -S master -B build-master \
             -DCMAKE_BUILD_TYPE=Release \
-            -DENABLE_BENCH=1
+            -DENABLE_BENCH=1 \
+            -DBENCHMARK_RESULTS_DIR=$PWD/benchmark-results
 
           cmake --build build-master -j$(nproc)
 
@@ -62,8 +64,8 @@ jobs:
           set +e
 
           ./build-current/benchmark/compareBenchmarks \
-          -baseline master_branch.txt \
-          -update current_branch.txt
+          -baseline benchmark-results/master_branch.txt \
+          -update benchmark-results/current_branch.txt
 
           comparison=$?
 
@@ -75,7 +77,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-comparison-result
-          path: master_branch_compared_to_current_branch.md
+          path: benchmark-results/master_branch_compared_to_current_branch.md
           retention-days: 7
 
   print-Results:
@@ -93,7 +95,7 @@ jobs:
         if: always()
         with:
           message-path: |
-            master_branch_compared_to_current_branch.md
+            benchmark-results/master_branch_compared_to_current_branch.md
   
   check-verdict:
     needs: benchmark

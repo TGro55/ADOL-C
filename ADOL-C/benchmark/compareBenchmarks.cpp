@@ -1,3 +1,4 @@
+#include "benchmark_config.h"
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -279,7 +280,7 @@ struct BenchmarkData {
 int main(int argc, char *argv[]) {
   std::filesystem::path baseline;
   std::filesystem::path update;
-  std::filesystem::path savedir = std::filesystem::current_path();
+  std::filesystem::path savedir = std::filesystem::path(BENCHMARK_RESULTS_DIR);
   double tol{1e-8};
   double improvement_threshold{0.05};
 

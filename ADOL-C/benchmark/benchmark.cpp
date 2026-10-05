@@ -1,26 +1,30 @@
 #include "benchmark.h"
+#include "benchmark_config.h"
 #include "functionlib.h"
 #include <filesystem>
 #include <string>
 
 int main(int argc, char *argv[]) {
   // Parse command line arguments
-  std::filesystem::path outputFile;
+  std::filesystem::path output;
+  std::filesystem::path benchmarkResultsDir = BENCHMARK_RESULTS_DIR;
 
   for (int i = 1; i < argc; ++i) {
     std::string arg = argv[i];
 
     if ((arg == "-o" || arg == "-output") && i + 1 < argc) {
-      outputFile = std::filesystem::path(argv[++i]);
+      output = std::filesystem::path(argv[++i]);
     }
   }
 
-  if (outputFile.empty()) {
-    outputFile = std::filesystem::path("benchmark_results.txt");
+  if (output.empty()) {
+    output = std::filesystem::path("benchmark_results.txt");
   }
-  if (!outputFile.filename().string().ends_with(".txt")) {
-    outputFile += ".txt";
+  if (!output.filename().string().ends_with(".txt")) {
+    output += ".txt";
   }
+
+  output = benchmarkResultsDir / output;
 
   // BenchmarkProblems
   BenchmarkProblem cosines = {1000,
@@ -53,7 +57,7 @@ int main(int argc, char *argv[]) {
                                  benchmarkFunctions::rosenbrock<adouble>}; */
 
   // Registering the Problems
-  Benchmark::registerProblem(rosenbrock.functionName, rosenbrock, outputFile);
+  Benchmark::registerProblem(rosenbrock.functionName, rosenbrock, output);
   Benchmark::registerProblem(expsinlog.functionName, expsinlog);
   Benchmark::registerProblem(cosines.functionName, cosines);
 
