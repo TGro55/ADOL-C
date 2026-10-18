@@ -25,10 +25,11 @@ int main(int argc, char *argv[]) {
   }
 
   output = benchmarkResultsDir / output;
+  std::cout << "Benchmark results will be saved to: " << output << std::endl;
 
   // BenchmarkProblems
-  BenchmarkProblem cosines = {1000,
-                              1000,
+  BenchmarkProblem cosines = {100,
+                              100,
                               10,
                               "cosines",
                               benchmarkFunctions::Cosines<adouble>,
@@ -41,25 +42,41 @@ int main(int argc, char *argv[]) {
                                 benchmarkFunctions::expsinlog<adouble>,
                                 benchmarkFunctions::expsinlog<double>,
                                 benchmarkFunctions::expsinlogDeriv};
-  BenchmarkProblem rosenbrock = {100000,
+  BenchmarkProblem rosenbrock = {10000,
                                  1,
                                  4,
                                  "rosenbrock",
                                  benchmarkFunctions::rosenbrock<adouble>,
                                  benchmarkFunctions::rosenbrock<double>,
                                  benchmarkFunctions::rosenbrockDeriv};
-
-  /* BenchmarkProblem cosines = {100, 100, 10, "cosines",
-                              benchmarkFunctions::Cosines<adouble>};
-  BenchmarkProblem expsinlog = {1, 1, 10, "expsinlog",
-                                benchmarkFunctions::expsinlog<adouble>};
-  BenchmarkProblem rosenbrock = {10000, 1, 4, "rosenbrock",
-                                 benchmarkFunctions::rosenbrock<adouble>}; */
+  BenchmarkProblem cubic1 = {
+      1,
+      1,
+      10,
+      "cubicLighthouse1",
+      benchmarkFunctions::activeCubicLighthouse1<adouble>,
+      benchmarkFunctions::activeCubicLighthouse1<double>};
+  BenchmarkProblem cubic2 = {
+      1,
+      1,
+      10,
+      "cubicLighthouse2",
+      benchmarkFunctions::activeCubicLighthouse2<adouble>,
+      benchmarkFunctions::activeCubicLighthouse2<double>};
+  BenchmarkProblem trigger = {7, // must be 7 for this problem
+                              7, // see functionlib.h
+                              10,
+                              "trigger",
+                              benchmarkFunctions::trigger<adouble>,
+                              benchmarkFunctions::trigger<double>};
 
   // Registering the Problems
   Benchmark::registerProblem(rosenbrock.functionName, rosenbrock, output);
   Benchmark::registerProblem(expsinlog.functionName, expsinlog);
   Benchmark::registerProblem(cosines.functionName, cosines);
+  Benchmark::registerProblem(cubic1.functionName, cubic1);
+  Benchmark::registerProblem(cubic2.functionName, cubic2);
+  Benchmark::registerProblem(trigger.functionName, trigger);
 
   // Run tests
   Benchmark::runTests();

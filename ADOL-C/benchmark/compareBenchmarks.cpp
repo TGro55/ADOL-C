@@ -190,9 +190,13 @@ struct BenchmarkData {
   }
   static bool toleranceCheck(const BenchmarkData &base,
                              const BenchmarkData &update) {
-    for (const auto &[key, value] : base.function_data_map) {
-      for (size_t i = 0; i < base.categories.size(); i++) {
-        if (base.categories[i].find("Error") != std::string::npos) {
+    for (size_t i = 0; i < base.categories.size(); i++) {
+      if (base.categories[i].find("Error") != std::string::npos) {
+        for (const auto &[key, value] : base.function_data_map) {
+          if (i + 1 > value.size() ||
+              i + 1 > update.function_data_map.at(key).size()) {
+            continue;
+          }
           if (update.function_data_map.at(key).at(i) > tolerance ||
               value[i] > tolerance) {
             return false;
@@ -230,7 +234,7 @@ struct BenchmarkData {
     for (const auto &[key, value] : function_data_map) {
       std::ofstream file(outputFilePath, std::ios::app);
       file << delimiter << key;
-      for (size_t j = 0; j < categories.size(); j++) {
+      for (size_t j = 0; j < function_data_map.at(key).size(); j++) {
         file << delimiter;
         double quotient;
 

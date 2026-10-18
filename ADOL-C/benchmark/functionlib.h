@@ -256,6 +256,90 @@ std::vector<double> CosinesDeriv(const std::vector<double> &indep,
   return gradient;
 }
 
+template <typename T>
+std::vector<T> activeCubicLighthouse1(const std::vector<T> &indeps) {
+  T p, q, d, r, u, u1, u2, v;
+  std::vector<T> result(indeps.size());
+  /*---------------------*/
+  for (size_t i = 0; i < indeps.size(); i++) {
+    p = tan(indeps[i]);
+    q = p - 0.2;
+    p /= 3.0;
+    d = q * q;
+    d -= p * p * p;
+    /* 1. branch ----------*/
+    r = sqrt(d);
+    u = q + r;
+    u1 = pow(fabs(u), 1.0 / 3.0);
+    u2 = -u1;
+    condassign(u, u, u1, u2);
+    v = q - r;
+    u1 = pow(fabs(v), 1.0 / 3.0);
+    u2 = -u1;
+    condassign(v, v, u1, u2);
+    result[i] = u + v;
+    /*---------------------*/
+    result[i] += 2.0;
+  }
+  return result;
+}
+
+template <typename T>
+std::vector<T> activeCubicLighthouse2(const std::vector<T> &indeps) {
+  T p, q, d, r, u, v, c, a, b;
+  T PI = 3.1415926536;
+  std::vector<T> result(indeps.size());
+  /*---------------------*/
+  for (size_t i = 0; i < indeps.size(); i++) {
+    p = tan(indeps[i]);
+    q = p - 0.2;
+    p /= 3.0;
+    d = q * q;
+    d -= p * p * p;
+    /* 2. branch ----------*/
+    p = fabs(p);
+    p = sqrt(p);
+    q /= p * p * p;
+    a = acos(q);
+    a /= 3.0;
+    result[i] = cos(a);
+    b = a + PI / 3.0;
+    b = -cos(b);
+    result[i] = fmin(result[i], b);
+    b = a - PI / 3.0;
+    b = -cos(b);
+    result[i] = fmin(result[i], b);
+    result[i] = 2.0 * result[i] * p;
+    /*---------------------*/
+    result[i] += 2.0;
+  }
+  return result;
+}
+
+template <typename T> std::vector<T> trigger(const std::vector<T> &indeps) {
+  std::vector<T> result(7);
+  result[0] = indeps[0] / 20 -
+              1e-9 * (exp(30 * (indeps[4] - indeps[0])) +
+                      exp(30 * (indeps[2] - indeps[0]))) -
+              1.88e-7;
+  result[0] += +.95e-7 * (exp(30 * (indeps[4] - indeps[1])) +
+                          exp(30 * (indeps[2] - indeps[3])));
+  result[1] = .99e-9 * exp(30 * (indeps[4] - indeps[0])) -
+              1e-7 * exp(30 * (indeps[4] - indeps[1])) + .9901e-7;
+  result[1] +=
+      +(indeps[1] - indeps[2]) / 50 - (6 - indeps[1]) / indeps[5] - indeps[6];
+  result[2] = 1e-11 * exp(30 * (indeps[2] - indeps[0])) +
+              5e-9 * exp(30 * (indeps[2] - indeps[3])) - 5.01e-9;
+  result[2] += -(indeps[1] - indeps[2]) / 50;
+  result[3] = .99e-9 * exp(30 * (indeps[2] - indeps[0])) -
+              1e-7 * exp(30 * (indeps[2] - indeps[3])) + .9901e-7;
+  result[3] += -(6 - indeps[3]) / 5;
+  result[4] = indeps[0] - 5.155103392445;
+  result[5] = indeps[4] - 5.786953999546;
+  result[6] = indeps[5] - 1.1294023667;
+  return result;
+}
+
 template <typename T> std::vector<T> Sines(const std::vector<T> &indep) {
   std::vector<T> result;
   for (size_t i = 0; i < indep.size(); i++) {

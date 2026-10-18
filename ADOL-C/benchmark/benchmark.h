@@ -192,7 +192,7 @@ struct BenchmarkProblem {
     derivCheckFunc = checkFunc;
   }
 
-  void setInput(size_t inDim, bool random) {
+  void setInput(size_t inDim, bool random = false) {
     if (random) {
       input.resize(inDim);
       std::random_device rd;
