@@ -1,3 +1,27 @@
+/* Main file used for running the benchmark
+ *
+ * To add a benchmarking problem:
+ *   - Simply write a templated function in functionlib.h, as well as a
+ *     hard-coded derivative for error calculation.
+ *   - Next, use 'BenchmarkProblem' to define the problem, providing,
+ *     input-dimension, output-dimension, highest derivative order, the test
+ *     function templated with adouble, the test function templated with double,
+ *     and finally the hard-coded derivative function.
+ *   - Finally, register the problem to Benchmark using
+ *     'Benchmark::registerProblem', providing the function name, the
+ *     BenchmarkProblem.
+ *   - The benchmark runs automatically for all registered problems.
+ *
+ * Hints:
+ *  - The benchmark is designed to be run with provided a hard-coded derivative
+ *    function. To simplify this, you may write a simple function that
+ *    calculates the derivative only for a specific input. If so, make sure to
+ *    set the input of the BenchmarkProblem to the specific input, using
+ *    'setInput'. Be reminded, that Benchmark will calculate the derivative with
+ *    respect to the direction 'InDim/2'.
+ * -
+ */
+
 #include "benchmark.h"
 #include "benchmark_config.h"
 #include "functionlib.h"
@@ -27,9 +51,9 @@ int main(int argc, char *argv[]) {
   output = benchmarkResultsDir / output;
   std::cout << "Benchmark results will be saved to: " << output << std::endl;
 
-  // BenchmarkProblems
-  BenchmarkProblem cosines = {100,
-                              100,
+  // Define BenchmarkProblems
+  BenchmarkProblem cosines = {1000,
+                              1000,
                               10,
                               "cosines",
                               benchmarkFunctions::Cosines<adouble>,
@@ -42,7 +66,7 @@ int main(int argc, char *argv[]) {
                                 benchmarkFunctions::expsinlog<adouble>,
                                 benchmarkFunctions::expsinlog<double>,
                                 benchmarkFunctions::expsinlogDeriv};
-  BenchmarkProblem rosenbrock = {10000,
+  BenchmarkProblem rosenbrock = {100000,
                                  1,
                                  4,
                                  "rosenbrock",
@@ -55,30 +79,28 @@ int main(int argc, char *argv[]) {
       10,
       "cubicLighthouse1",
       benchmarkFunctions::activeCubicLighthouse1<adouble>,
-      benchmarkFunctions::activeCubicLighthouse1<double>};
-  BenchmarkProblem cubic2 = {
-      1,
-      1,
-      10,
-      "cubicLighthouse2",
-      benchmarkFunctions::activeCubicLighthouse2<adouble>,
-      benchmarkFunctions::activeCubicLighthouse2<double>};
+      benchmarkFunctions::activeCubicLighthouse1<double>,
+      benchmarkFunctions::activeCubicLighthouse1Deriv};
+  cubic1.setInput(std::vector<double>{0.15});
   BenchmarkProblem trigger = {7, // must be 7 for this problem
                               7, // see functionlib.h
                               10,
                               "trigger",
                               benchmarkFunctions::trigger<adouble>,
-                              benchmarkFunctions::trigger<double>};
+                              benchmarkFunctions::trigger<double>,
+                              benchmarkFunctions::triggerDeriv};
+  trigger.setInput(std::vector<double>{5.155103392445, 5.808134401609,
+                                       5.764511314735, 5.569172054801,
+                                       5.786953999546, 1.1294023667, 0});
 
-  // Registering the Problems
+  // Register BenchmarkProblems to Benchmark
   Benchmark::registerProblem(rosenbrock.functionName, rosenbrock, output);
   Benchmark::registerProblem(expsinlog.functionName, expsinlog);
   Benchmark::registerProblem(cosines.functionName, cosines);
   Benchmark::registerProblem(cubic1.functionName, cubic1);
-  Benchmark::registerProblem(cubic2.functionName, cubic2);
   Benchmark::registerProblem(trigger.functionName, trigger);
 
-  // Run tests
+  // Run Benchmark
   Benchmark::runTests();
 
   return 0;

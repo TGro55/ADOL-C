@@ -1,4 +1,7 @@
+/* Benchmark comparison file */
+
 #include "benchmark_config.h"
+
 #include <filesystem>
 #include <fstream>
 #include <iomanip>

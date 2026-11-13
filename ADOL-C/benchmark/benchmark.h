@@ -6,7 +6,6 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
-#include <numeric>
 #include <random>
 #include <string>
 #include <vector>
@@ -30,32 +29,33 @@ void killWarmUpEntry(std::vector<double> &timings) {
 }
 
 namespace Category {
+
+enum TimingType { Taping, Forward, Reverse, HigherDeriv, TimingLength };
+
 struct Timings {
-  std::array<double, 4> times;
+  std::array<double, TimingType::TimingLength> times;
 
   double &operator[](size_t index) { return times[index]; }
   const double &operator[](size_t index) const { return times[index]; }
 };
 
-enum TimingType { Taping, Forward, Reverse, HigherDeriv, TimingLength };
+enum RelevantTapeNumType { NumTays, NumOps, NumLocs, NumTypeLength };
 
 struct RelevantTapeNums {
-  std::array<size_t, 4> nums;
+  std::array<size_t, RelevantTapeNumType::NumTypeLength> nums;
 
   size_t &operator[](size_t index) { return nums[index]; }
   const size_t &operator[](size_t index) const { return nums[index]; }
 };
 
-enum RelevantTapeNumType { NumTays, NumOps, NumLocs, NumVals, NumTypeLength };
+enum ErrorType { Evaluation, Jacobian, HigherOrderDeriv, ErrorTypeLength };
 
 struct Errors {
-  std::array<double, 3> errors;
+  std::array<double, ErrorType::ErrorTypeLength> errors;
 
   double &operator[](size_t index) { return errors[index]; }
   const double &operator[](size_t index) const { return errors[index]; }
 };
-
-enum ErrorType { Evaluation, Jacobian, HigherOrderDeriv, ErrorTypeLength };
 } // namespace Category
 
 Category::Timings
@@ -203,6 +203,8 @@ struct BenchmarkProblem {
       input = std::vector<double>(inDim, 0.5);
     }
   }
+
+  void setInput(const std::vector<double> &input) { this->input = input; }
 
   static void setNumTries(size_t tries) { num_tries = tries; }
 };
@@ -462,8 +464,7 @@ struct Benchmark {
     auto tape_stats = tapestats(tapeId);
     prob.relevantTapeNums.push_back({tape_stats[TapeInfos::NUM_TAYS],
                                      tape_stats[TapeInfos::NUM_OPERATIONS],
-                                     tape_stats[TapeInfos::NUM_LOCATIONS],
-                                     tape_stats[TapeInfos::NUM_VALUES]});
+                                     tape_stats[TapeInfos::NUM_LOCATIONS]});
 
     if (prob.testfunc_double && prob.derivCheckFunc) {
       prob.errors.push_back(errors);
@@ -510,8 +511,7 @@ void Benchmark::createOutputfile(const std::filesystem::path &outputFilePath,
            << "Med Higher Deriv Time,"
            << "NumTays,"
            << "NumOps,"
-           << "NumLocs,"
-           << "NumVals,";
+           << "NumLocs,";
       file.close();
     } else {
       std::cerr << "Error: Could not create output file: "
@@ -575,7 +575,6 @@ void Benchmark::documentTapeStats(const std::string &functionName) {
   }
 }
 void Benchmark::documentErrors(const std::string &functionName) {
-
   std::ofstream file(filepath, std::ios::app);
   if (file.is_open()) {
     if (!problems.at(functionName).errors.empty()) {
