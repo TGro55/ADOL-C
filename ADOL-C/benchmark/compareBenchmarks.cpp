@@ -32,10 +32,10 @@ bool qualityControl(std::vector<double> &improvements,
   return sum_improv >= (1.0 - improvement_threshold);
 }
 
-void printTable(const std::filesystem::path &outputFilePath) {
-  std::ifstream file(outputFilePath);
+void printTable(const std::filesystem::path &output_filepath) {
+  std::ifstream file(output_filepath);
   if (!file.is_open()) {
-    std::cerr << "Error: Could not open the output file: " << outputFilePath
+    std::cerr << "Error: Could not open the output file: " << output_filepath
               << std::endl;
     return;
   }
@@ -51,18 +51,18 @@ struct BenchmarkData {
   inline static double tolerance{1e-8};
   static constexpr std::string_view delimiter = "|";
 
-  std::filesystem::path benchfile;
-  std::vector<std::string> categories;
-  std::unordered_map<std::string, std::vector<double>> function_data_map;
+  std::filesystem::path benchfile_;
+  std::vector<std::string> categories_;
+  std::unordered_map<std::string, std::vector<double>> function_data_map_;
 
   BenchmarkData(std::filesystem::path filepath)
-      : benchfile(std::move(filepath)) {
-    if (!std::filesystem::exists(benchfile)) {
-      std::cerr << "Error: Benchmark file  '" << benchfile
+      : benchfile_(std::move(filepath)) {
+    if (!std::filesystem::exists(benchfile_)) {
+      std::cerr << "Error: Benchmark file  '" << benchfile_
                 << "' does not exist.";
     }
 
-    std::ifstream benchmark(benchfile);
+    std::ifstream benchmark(benchfile_);
 
     std::string line;
     std::getline(benchmark, line);
@@ -73,7 +73,7 @@ struct BenchmarkData {
     std::getline(ss, category, ','); // Skip first line
     while (std::getline(ss, category, ',')) {
       if (!category.empty()) {
-        categories.emplace_back(category);
+        categories_.emplace_back(category);
       }
     }
 
@@ -93,18 +93,18 @@ struct BenchmarkData {
           data.push_back(std::stod(value));
         }
       }
-      function_data_map[name] = data;
+      function_data_map_[name] = data;
     }
   }
   void printData() const {
-    std::cout << "Data scanned from file '" << benchfile << "\n";
+    std::cout << "Data scanned from file '" << benchfile_ << "\n";
     std::cout << "Functions, ";
-    for (auto &cat : categories) {
+    for (auto &cat : categories_) {
       std::cout << cat << ",";
     }
     std::cout << std::endl;
 
-    for (const auto &[key, value] : function_data_map) {
+    for (const auto &[key, value] : function_data_map_) {
       std::cout << key << ",";
       for (size_t j = 0; j < value.size(); j++) {
         std::cout << value[j] << ",";
@@ -113,18 +113,18 @@ struct BenchmarkData {
     }
   }
   bool comparable(const BenchmarkData &other) const {
-    for (size_t i = 0; i < categories.size(); i++) {
-      if (categories[i] != other.categories[i]) {
+    for (size_t i = 0; i < categories_.size(); i++) {
+      if (categories_[i] != other.categories_[i]) {
         return false;
       }
     }
-    for (const auto &[key, value] : function_data_map) {
-      if (!other.function_data_map.contains(key)) {
+    for (const auto &[key, value] : function_data_map_) {
+      if (!other.function_data_map_.contains(key)) {
         return false;
       }
     }
-    return (categories.size() == other.categories.size() &&
-            function_data_map.size() == other.function_data_map.size());
+    return (categories_.size() == other.categories_.size() &&
+            function_data_map_.size() == other.function_data_map_.size());
   }
   static std::filesystem::path
   createComparisonFile(const std::filesystem::path &savedir,
@@ -142,48 +142,48 @@ struct BenchmarkData {
     }
 
     // Prepare outputfile
-    std::string outputFileName = base_filename;
+    std::string output_filename = base_filename;
 
-    if (outputFileName.ends_with(".txt")) {
-      outputFileName.erase(outputFileName.size() - 4);
+    if (output_filename.ends_with(".txt")) {
+      output_filename.erase(output_filename.size() - 4);
     }
-    outputFileName += "_compared_to_" + update_filename;
-    if (outputFileName.ends_with(".txt")) {
-      outputFileName.erase(outputFileName.size() - 4);
+    output_filename += "_compared_to_" + update_filename;
+    if (output_filename.ends_with(".txt")) {
+      output_filename.erase(output_filename.size() - 4);
     }
-    if (!outputFileName.ends_with(".md")) {
-      outputFileName += ".md";
+    if (!output_filename.ends_with(".md")) {
+      output_filename += ".md";
     }
 
-    auto outputFilePath = savedir / outputFileName;
+    auto output_filepath = savedir / output_filename;
 
-    if (!std::filesystem::exists(outputFilePath)) {
-      std::ofstream file(outputFilePath);
+    if (!std::filesystem::exists(output_filepath)) {
+      std::ofstream file(output_filepath);
       if (file.is_open()) {
         file << "# Benchmark comparison on " << OPERATING_SYSTEM << std::endl;
         file.close();
       } else {
         std::cerr << "Error: Could not create the output file: "
-                  << outputFileName << " in " << savedir << std::endl;
+                  << output_filename << " in " << savedir << std::endl;
       }
     }
-    return outputFilePath;
+    return output_filepath;
   }
-  bool createTable(const std::filesystem::path &outputFilePath) const {
-    std::ofstream file(outputFilePath, std::ios::app);
+  bool createTable(const std::filesystem::path &output_filepath) const {
+    std::ofstream file(output_filepath, std::ios::app);
     // Check if there is data.
-    if (categories.size() == 0) {
+    if (categories_.size() == 0) {
       file << "No data to compare." << std::endl;
       file.close();
       return false;
     }
     // Setup table
     file << delimiter << "Function ";
-    for (auto &cat : categories) {
+    for (auto &cat : categories_) {
       file << delimiter << cat;
     }
     file << delimiter << std::endl;
-    for (size_t i = 0; i < categories.size() + 1; i++) {
+    for (size_t i = 0; i < categories_.size() + 1; i++) {
       file << delimiter << "---";
     }
     file << delimiter << std::endl;
@@ -193,14 +193,14 @@ struct BenchmarkData {
   }
   static bool toleranceCheck(const BenchmarkData &base,
                              const BenchmarkData &update) {
-    for (size_t i = 0; i < base.categories.size(); i++) {
-      if (base.categories[i].find("Error") != std::string::npos) {
-        for (const auto &[key, value] : base.function_data_map) {
+    for (size_t i = 0; i < base.categories_.size(); i++) {
+      if (base.categories_[i].find("Error") != std::string::npos) {
+        for (const auto &[key, value] : base.function_data_map_) {
           if (i + 1 > value.size() ||
-              i + 1 > update.function_data_map.at(key).size()) {
+              i + 1 > update.function_data_map_.at(key).size()) {
             continue;
           }
-          if (update.function_data_map.at(key).at(i) > tolerance ||
+          if (update.function_data_map_.at(key).at(i) > tolerance ||
               value[i] > tolerance) {
             return false;
           }
@@ -218,30 +218,30 @@ struct BenchmarkData {
       return false;
     }
 
-    std::filesystem::path outputFilePath =
-        createComparisonFile(savedir, benchfile.filename().string(),
-                             other.benchfile.filename().string());
+    std::filesystem::path output_filepath =
+        createComparisonFile(savedir, benchfile_.filename().string(),
+                             other.benchfile_.filename().string());
 
-    if (outputFilePath.empty()) {
+    if (output_filepath.empty()) {
       std::cerr << "Error: Could not create output file for comparison."
                 << std::endl;
       return false;
     }
 
-    if (!createTable(outputFilePath)) {
+    if (!createTable(output_filepath)) {
       return false;
     }
 
     // Compare data
     std::vector<double> improvements;
-    for (const auto &[key, value] : function_data_map) {
-      std::ofstream file(outputFilePath, std::ios::app);
+    for (const auto &[key, value] : function_data_map_) {
+      std::ofstream file(output_filepath, std::ios::app);
       file << delimiter << key;
-      for (size_t j = 0; j < function_data_map.at(key).size(); j++) {
+      for (size_t j = 0; j < function_data_map_.at(key).size(); j++) {
         file << delimiter;
         double quotient;
 
-        double upd_data_pt = other.function_data_map.at(key).at(j);
+        double upd_data_pt = other.function_data_map_.at(key).at(j);
         double base_data_pt = value[j];
         if (upd_data_pt == 0.0) {
           quotient = 1.0;
@@ -276,7 +276,7 @@ struct BenchmarkData {
 
     bool better = qualityControl(improvements, improvement_threshold);
     if (!better) {
-      printTable(outputFilePath);
+      printTable(output_filepath);
     }
 
     return better;

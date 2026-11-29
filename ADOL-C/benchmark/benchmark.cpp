@@ -31,7 +31,7 @@
 int main(int argc, char *argv[]) {
   // Parse command line arguments
   std::filesystem::path output;
-  std::filesystem::path benchmarkResultsDir = BENCHMARK_RESULTS_DIR;
+  std::filesystem::path benchmark_results_dir = BENCHMARK_RESULTS_DIR;
 
   for (int i = 1; i < argc; ++i) {
     std::string arg = argv[i];
@@ -48,7 +48,7 @@ int main(int argc, char *argv[]) {
     output += ".txt";
   }
 
-  output = benchmarkResultsDir / output;
+  output = benchmark_results_dir / output;
   std::cout << "Benchmark results will be saved to: " << output << std::endl;
 
   // Define BenchmarkProblems
@@ -94,11 +94,11 @@ int main(int argc, char *argv[]) {
                                        5.786953999546, 1.1294023667, 0});
 
   // Register BenchmarkProblems to Benchmark
-  Benchmark::registerProblem(rosenbrock.functionName, rosenbrock, output);
-  Benchmark::registerProblem(expsinlog.functionName, expsinlog);
-  Benchmark::registerProblem(cosines.functionName, cosines);
-  Benchmark::registerProblem(cubic1.functionName, cubic1);
-  Benchmark::registerProblem(trigger.functionName, trigger);
+  Benchmark::registerProblem(rosenbrock.function_name_, rosenbrock, output);
+  Benchmark::registerProblem(expsinlog.function_name_, expsinlog);
+  Benchmark::registerProblem(cosines.function_name_, cosines);
+  Benchmark::registerProblem(cubic1.function_name_, cubic1);
+  Benchmark::registerProblem(trigger.function_name_, trigger);
 
   // Run Benchmark
   Benchmark::runTests();

@@ -4,7 +4,7 @@ benchmark.cpp and compareBenchmarks.cpp are supposed to be compiled with
 ADOL-C using CMake by building with '-DENABLE_BENCH=1'. By default results
 of this file are save to 'benchmark-results' in the build directory.
 Alternatively, one can provide CMake with a file path, using
-'-BENCHMARK_RESULTS_DIR=<path>'. This is especially recommended, if one
+'-BENCHMARK_RESULTS_DIR= < path >'. This is especially recommended, if one
 wishes to compare benchmark results for different ADOL-C version, when
 locally switching between branches.
 
