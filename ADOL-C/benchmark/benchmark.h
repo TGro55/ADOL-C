@@ -1,3 +1,4 @@
+#include <adolc/adalloc.h>
 #include <adolc/adolc.h>
 #include <algorithm>
 #include <array>
@@ -300,7 +301,7 @@ struct Benchmark {
       errors[Category::ErrorType::Evaluation] = zosError(out);
     }
   }
-  double revError(std::vector<double *> &grad) {
+  double revError(std::span<double *> grad) {
     auto &prob = problems.at(function_key);
     double fov_rev_error{0.0};
     std::vector<double> trueVal;
@@ -319,19 +320,10 @@ struct Benchmark {
   void reversePass() {
     auto &prob = problems.at(function_key);
     // Prepare gradient output
-    std::vector<double *> grad(prob.OutDim);
-    std::vector<double> gradData(prob.OutDim * prob.InDim);
-    for (size_t i = 0; i < prob.OutDim; i++) {
-      grad[i] = gradData.data() + i * prob.InDim;
-    }
+    ADOLC::Matrix<double> grad(prob.OutDim, prob.InDim);
 
     // Identity matrix for reverse pass
-    std::vector<double *> weights(prob.OutDim);
-    std::vector<double> weightsData(prob.OutDim * prob.OutDim, 0.0);
-    for (size_t i = 0; i < prob.OutDim; i++) {
-      weights[i] = weightsData.data() + i * prob.OutDim;
-      weightsData[i * prob.OutDim + i] = 1.0;
-    }
+    ADOLC::Identity<double> weights(prob.OutDim);
 
     // Timing
     std::vector<double> timings;
@@ -354,7 +346,7 @@ struct Benchmark {
       errors[Category::ErrorType::Jacobian] = revError(grad);
     }
   }
-  double higherDerivError(std::vector<double **> &jacobian) {
+  double higherDerivError(const std::span<double **> jacobian) {
     auto &prob = problems.at(function_key);
     size_t order = prob.highestDeriv;
     double error{0.0};
@@ -382,54 +374,18 @@ struct Benchmark {
     std::vector<double> bufferOutput(prob.OutDim);
 
     // Derivative direction
-    std::vector<double **> tangentVector(prob.InDim);
-    std::vector<double *> tangentVector_slices(prob.InDim * numDir);
-    std::vector<double> tangenVector_data(prob.InDim * numDir * (order - 1),
-                                          0.0);
-    for (size_t i = 0; i < prob.InDim; i++) {
-      tangentVector[i] = tangentVector_slices.data() + i * numDir;
-    }
-    for (size_t i = 0; i < prob.InDim * numDir; i++) {
-      tangentVector_slices[i] = tangenVector_data.data() + i * (order - 1);
-    }
+    ADOLC::Tensor<double> tangentVector(prob.InDim, numDir, order - 1);
     tangentVector[prob.direction][0][0] = 1.0;
 
     // Preparing the Taylor coefficient Outputs
-    std::vector<double **> forwardTaylors(prob.OutDim);
-    std::vector<double *> for_Tay_Slices(prob.OutDim * numDir);
-    std::vector<double> for_Tay_data(prob.OutDim * numDir * (order - 1));
-    for (size_t i = 0; i < prob.OutDim; i++) {
-      forwardTaylors[i] = for_Tay_Slices.data() + i * numDir;
-    }
-    for (size_t i = 0; i < prob.OutDim * numDir; i++) {
-      for_Tay_Slices[i] = for_Tay_data.data() + i * (order - 1);
-    }
-    std::vector<double **> reverseTaylors(numWeights);
-    std::vector<double *> rev_Tay_Slices(numWeights * prob.InDim);
-    std::vector<double> rev_Tay_data(numWeights * prob.InDim * order);
-    for (size_t i = 0; i < numWeights; i++) {
-      reverseTaylors[i] = rev_Tay_Slices.data() + i * prob.InDim;
-    }
-    for (size_t i = 0; i < numWeights * prob.InDim; i++) {
-      rev_Tay_Slices[i] = rev_Tay_data.data() + i * order;
-    }
+    ADOLC::Tensor<double> forwardTaylors(prob.OutDim, numDir, order - 1);
+    ADOLC::Tensor<double> reverseTaylors(numWeights, prob.InDim, order);
 
     // Weights for Gradient (resp. Jacobian) Output
-    std::vector<double *> reverseWeights(numWeights);
-    std::vector<double> reverseWeights_data(numWeights * numWeights, 0.0);
-    for (size_t i = 0; i < numWeights; i++) {
-      reverseWeights[i] = reverseWeights_data.data() + i * numWeights;
-    }
-    for (size_t i = 0; i < numWeights; i++) {
-      reverseWeights[i][i] = 1.0;
-    }
+    ADOLC::Identity<double> reverseWeights(numWeights);
 
     // Nonzero output Matrix
-    std::vector<short int> nzData(numWeights * prob.InDim);
-    std::vector<short int *> nz(numWeights);
-    for (size_t i = 0; i < numWeights; i++) {
-      nz[i] = nzData.data() + i * prob.InDim;
-    }
+    ADOLC::Matrix<short int> nz(numWeights, prob.InDim);
 
     // Timing
     std::vector<double> timings;
