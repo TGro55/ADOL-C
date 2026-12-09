@@ -57,14 +57,16 @@ struct FpProblem {
 enum class FpMode {
   firstOrder,
   secondOrder,
+  secondOrderAlt,
 };
 
 ADOLC_API void resetFpiStack();
 template <FpMode mode> int fp_iteration(FpProblem problem);
+template <> ADOLC_API int fp_iteration<FpMode::firstOrder>(FpProblem problem);
+template <> ADOLC_API int fp_iteration<FpMode::secondOrder>(FpProblem problem);
 template <>
-ADOLC_API int fp_iteration<FpMode::firstOrder>(FpProblem problem);
-template <>
-ADOLC_API int fp_iteration<FpMode::secondOrder>(FpProblem problem);
+ADOLC_API int fp_iteration<FpMode::secondOrderAlt>(FpProblem problem);
+
 /**
  * @brief Register and perform fixed-point iteration
  * with active (adouble) types, using advanced taping of subtapes.

@@ -51,6 +51,9 @@ int fp_fos_reverse(short tapeId, int dim_x, int dim_xu, double *x_bar,
 int fp_hos_ti_reverse(short tapeId, int dim_x, int dim_xu, int d,
                       double **x_bar_ti, double **xu_bar, double **dpp_x,
                       double **dpp_y);
+int fp_hos_ti_reverse_alt(short tapeId, int dim_x, int dim_xu, int d,
+                          double **x_bar_ti, double **xu_bar, double **dpp_x,
+                          double **dpp_y);
 int firstOrderFp(FpProblem &problem);
 int secondOrderFp(FpProblem &problem);
 
@@ -75,14 +78,19 @@ fpi_data &getfpiData(short tapeId, size_t edfIdx) {
   return *fpiDataPtr;
 }
 
-ext_diff_fct *registerFpIData(const FpProblem &problem) {
+ext_diff_fct *registerFpIData(const FpProblem &problem,
+                              bool secondAlt = false) {
   // declare extern differentiated function using the fixed-point functions
   ext_diff_fct *edfIteration =
       reg_ext_fct(problem.tapeId, problem.subTapeId, iteration);
   edfIteration->zos_forward = fp_zos_forward;
   edfIteration->fos_forward = fp_fos_forward;
   edfIteration->fos_reverse = fp_fos_reverse;
-  edfIteration->hos_ti_reverse = fp_hos_ti_reverse;
+  if (secondAlt)
+    edfIteration->hos_ti_reverse = fp_hos_ti_reverse_alt;
+  else {
+    edfIteration->hos_ti_reverse = fp_hos_ti_reverse;
+  }
   fpiStack().emplace_back(fpi_data{
       .edfIdx = edfIteration->index,
       .problem = problem,
@@ -493,6 +501,192 @@ int fp_hos_ti_reverse(short tapeId, int dim_x, int dim_xu, int d,
   return 0;
 }
 
+int fp_hos_ti_reverse_alt(short tapeId, int dim_x, int dim_xu, int d,
+                          double **x_bar_ti, double **xu_bar, double **dpp_x,
+                          double **dpp_y) {
+  // assumption: x_N = Fx(x_N,u) \dot{x}_N + Fu(x_N,u)\dot{u} is taped!
+  // assumption: x_N = F(x_N, u) is taped!
+
+  std::cout << "TODO: add ADOLCError, document hos_ti_reverse" << std::endl;
+  if (d > 1)
+    std::cerr << "fp_hos_reverse is not defined for degree != 1" << std::endl;
+
+  // reference because we set the "isInternal"
+  fpi_data &data = getfpiData(tapeId, findTape(tapeId).ext_diff_fct_index());
+
+  // 1. Compute Jacobian F_x and F_u at the fixed point to then iterate with
+  // adjoint.
+  std::vector<double> point(dim_xu), value(dim_x);
+  for (int i = 0; i < dim_x; ++i)
+    point[i] = dpp_y[i][0];
+  for (int i = dim_x; i < dim_xu; ++i)
+    point[i] = dpp_x[i][0];
+
+  int jacobian_status;
+  double **Identity_dim_xu;
+  double **jacobian = myalloc2(dim_x, dim_xu);
+
+  Identity_dim_xu = myallocI2(dim_xu);
+  jacobian_status =
+      fov_forward(data.problem.subTapeId, dim_x, dim_xu, dim_xu, point.data(),
+                  Identity_dim_xu, value.data(), jacobian);
+  myfreeI2(dim_xu, Identity_dim_xu);
+  if (jacobian_status < 0) {
+    myfree2(jacobian);
+    return jacobian_status;
+  }
+
+  double err = 0.0;
+
+  // read out \bar{x} from the "ti" input
+  std::vector<double> x_bar(dim_x);
+  for (int i = 0; i < dim_x; ++i) {
+    x_bar[i] = x_bar_ti[i][0];
+  }
+  std::vector<double> xi_k(dim_x, 0.0);
+  std::vector<double> xi_fix(dim_x, 0.0);
+  std::vector<double> residual(dim_x, 0.0);
+
+  std::cout << "Entering first alt loop" << std::endl;
+  for (size_t k = 1; k <= data.problem.N_max_deriv; ++k) {
+    for (int i = 0; i < dim_x; i++) {
+      xi_k[i] = xi_fix[i];
+    }
+
+    for (int i = 0; i < dim_x; i++) {
+      for (int j = 0; j < dim_x; j++) {
+        xi_fix[i] += jacobian[j][i] * xi_k[j] + x_bar[i];
+      }
+    }
+
+    for (int i = 0; i < dim_x; ++i) {
+      residual[i] = xi_fix[i] - xi_k[i];
+    }
+    err = data.problem.norm_deriv_func(residual.data(), dim_x);
+    assert(err >= 0 && "Error should not be negative");
+    if (err < data.problem.epsilon) {
+      break;
+    }
+    if (k + 1 == data.problem.N_max_deriv) {
+      std::cout << "Warning: fp_hos_ti_reverse_alt, first loop did not "
+                   "converge after "
+                << data.problem.N_max_deriv << " iterations." << std::endl;
+    }
+  }
+
+  // 2. Compute \bar{u} = F_u^T \xi_k
+
+  std::vector<double> u_bar(data.problem.dim_u, 0.0);
+  for (int i = 0; i < data.problem.dim_u; i++) {
+    for (int j = 0; j < dim_x; j++) {
+      u_bar[i] += jacobian[j][dim_x + i] * xi_fix[j];
+    }
+  }
+
+  //  3. compute r and u via hos_reverse of subTapeNum, thus we have
+  //  to keep the (line 13 and part of line 21) Here we need the
+  //  taped fos_forward of the fp iteration -> keep = 2
+  std::vector<double> xi_u_fix(dim_xu);
+  for (int i = 0; i < dim_x; i++) {
+    xi_u_fix[i] = xi_fix[i];
+  }
+  for (int i = 0; i < data.problem.dim_u; i++) {
+    xi_u_fix[dim_x + i] = u_bar[i];
+  }
+
+  std::vector<double> xu(dim_xu);
+  std::vector<double> xu_dot(dim_xu);
+  std::vector<double> x_fix(dim_x);
+  std::vector<double> x_fix_dot(dim_x);
+  // store x fix and \dot
+  for (int i = 0; i < dim_x; ++i) {
+    xu[i] = dpp_y[i][0];
+    xu_dot[i] = dpp_y[i][1];
+  }
+  // store u and \dot{u}
+  for (int i = 0; i < data.problem.dim_u; ++i) {
+    xu[dim_x + i] = dpp_x[dim_x + i][0];
+    xu_dot[dim_x + i] = dpp_x[dim_x + i][1];
+  }
+  const int tangentErr =
+      fos_forward(data.problem.subTapeId, dim_x, dim_xu, 2, xu.data(),
+                  xu_dot.data(), x_fix.data(), x_fix_dot.data());
+  if (tangentErr < 0) {
+    return tangentErr;
+  }
+
+  // Keep local partial derivatives separate from the outer tape's adjoints:
+  // the state entries are implicit variables, not derivatives w.r.t. x_0.
+  std::vector<std::array<double, 2>> partial(dim_xu);
+  std::vector<double *> partialRows(dim_xu);
+  for (int i = 0; i < dim_xu; ++i)
+    partialRows[i] = partial[i].data();
+  hos_reverse(data.problem.subTapeId, dim_x, dim_xu, 1, xi_u_fix.data(),
+              partialRows.data());
+
+  // We now have partial[][1] = [xi_k^T(Fxx \dot{x} + Fxu \dot{u}),
+  // xi_k^T(Fux \dot{x} + Fuu \dot{u})]
+
+  // 4. compute fp_fos_reverse with \bar{xi} and \bar{x} = \dot{\bar{r}} =
+  // \bar{xu}[1][0]
+  std::vector<double> xi_bar_dot(dim_xu, 0.0);
+  std::vector<double> r_bar_dot(dim_x);
+  for (int i = 0; i < dim_x; ++i) {
+    // Include the derivative of the incoming adjoint for a nonlinear
+    // function composed with the fixed point.
+    r_bar_dot[i] = partial[i][1] + x_bar_ti[i][1];
+  }
+
+  std::vector<double> xi_dot_k(dim_x, 0.0);
+  std::vector<double> xi_dot_fix(dim_x, 0.0);
+
+  std::cout << "Entering second alt loop" << std::endl;
+  // 5. Iteration for \dot{xi}.
+  for (size_t k = 1; k <= data.problem.N_max_deriv; ++k) {
+    for (int i = 0; i < dim_x; i++) {
+      xi_dot_k[i] = xi_dot_fix[i];
+    }
+
+    for (int i = 0; i < dim_x; i++) {
+      for (int j = 0; j < dim_x; j++) {
+        xi_dot_fix[i] += jacobian[j][i] * xi_dot_k[j] + r_bar_dot[i];
+      }
+    }
+
+    for (int i = 0; i < dim_x; ++i) {
+      residual[i] = xi_dot_fix[i] - xi_dot_k[i];
+    }
+    err = data.problem.norm_deriv_func(residual.data(), dim_x);
+    assert(err >= 0 && "Error should not be negative");
+    if (err < data.problem.epsilon) {
+      break;
+    }
+    if (k + 1 == data.problem.N_max_deriv) {
+      std::cout << "Warning: fp_hos_ti_reverse_alt, second loop did not "
+                << "converge after " << data.problem.N_max_deriv
+                << " iterations." << std::endl;
+    }
+  }
+
+  // Calculate u_dot with last jacobian vector product
+  std::vector<double> u_dot_bar(data.problem.dim_u, 0.0);
+  for (int i = 0; i < data.problem.dim_u; i++) {
+    for (int j = 0; j < dim_x; j++) {
+      u_dot_bar[i] += jacobian[j][dim_x + i] * xi_dot_fix[j];
+    }
+  }
+
+  // 6. return xi_k, u = u part of last fos_reverse + u part of hos_reverse
+  for (int i = 0; i < data.problem.dim_u; ++i) {
+    xu_bar[dim_x + i][0] += u_bar[i];
+    xu_bar[dim_x + i][1] += u_dot_bar[i] + partial[dim_x + i][1];
+  }
+
+  myfree2(jacobian);
+
+  return 0;
+}
+
 int firstOrderFp(FpProblem &problem) {
   std::cout << "TODO: document firstOrderFP" << std::endl;
   auto edfIteration = registerFpIData(problem);
@@ -543,6 +737,32 @@ int secondOrderFp(FpProblem &problem) {
   data.fp = fp;
   return static_cast<int>(fp.lastIter);
 }
+
+int secondOrderFpAlt(FpProblem &problem) {
+  std::cout << "TODO: document secondOrderFP" << std::endl;
+  auto edfIteration = registerFpIData(problem, true);
+  fpi_data &data = getfpiData(problem.tapeId, edfIteration->index);
+  ValueTape &tape = findTape(problem.tapeId);
+
+  FixedPoint fp;
+
+  // ensure that the adoubles are contiguous
+  tape.ensureContiguousLocations(problem.dim_x + problem.dim_u);
+  // to reset old default later
+  const short last_default_tape_id = currentTape().tapeId();
+  // ensure that the adoubles are allocated for the correct tape
+  setCurrentTape(tape.tapeId());
+  prepareFixedPoint(edfIteration, problem, fp);
+  setCurrentTape(problem.subTapeId);
+  tapeLastFpIteration(problem.subTapeId, problem, fp);
+
+  // reset previous default tape
+  setCurrentTape(last_default_tape_id);
+
+  data.fp = fp;
+  return static_cast<int>(fp.lastIter);
+}
+
 } // namespace
 
 template <> int fp_iteration<FpMode::firstOrder>(FpProblem problem) {
@@ -551,6 +771,10 @@ template <> int fp_iteration<FpMode::firstOrder>(FpProblem problem) {
 
 template <> int fp_iteration<FpMode::secondOrder>(FpProblem problem) {
   return secondOrderFp(problem);
+}
+
+template <> int fp_iteration<FpMode::secondOrderAlt>(FpProblem problem) {
+  return secondOrderFpAlt(problem);
 }
 
 void resetFpiStack() { fpiStack().clear(); }

@@ -242,7 +242,8 @@ void tapeSec(short outerTapeId, short innerTapeId, short secoInnerTape,
         &x_fix, // [out] Final state of the iteration
         1,      // Size of the vector x_0
         1};
-    ADOLC::FpIteration::fp_iteration<ADOLC::FpIteration::FpMode::secondOrder>(
+    ADOLC::FpIteration::fp_iteration<
+        ADOLC::FpIteration::FpMode::secondOrderAlt>(
         problem); // Number of parameters
 
     double out;
@@ -342,35 +343,34 @@ short traceComposition(bool useFixedPoint, bool activeInitialGuess,
     x[0] = activeInitialGuess ? u[0] : adouble(0.0);
     x[1] = activeInitialGuess ? u[1] : adouble(0.0);
     if (useFixedPoint) {
-      ADOLC::FpIteration::FpProblem problem{tape,
-                                            sub,
-                                            internal,
-                                            [recordBranch](double *x, double *u,
-                                                           double *y, int n, int m) {
-                                              coupledIteration(x, u, y, n, m);
-                                              if (recordBranch && u[0] > 1.0)
-                                                y[0] += u[0];
-                                              return 0;
-                                            },
-                                            [recordBranch](adouble *x, adouble *u,
-                                                           adouble *y, int n, int m) {
-                                              ++activeIterationCalls;
-                                              coupledIteration(x, u, y, n, m);
-                                              if (recordBranch && u[0] > 1.0)
-                                                y[0] += u[0];
-                                              return 0;
-                                            },
-                                            coupledNorm,
-                                            coupledNorm,
-                                            1e-13,
-                                            1e-13,
-                                            200,
-                                            200,
-                                            x.data(),
-                                            u.data(),
-                                            y.data(),
-                                            2,
-                                            2};
+      ADOLC::FpIteration::FpProblem problem{
+          tape,
+          sub,
+          internal,
+          [recordBranch](double *x, double *u, double *y, int n, int m) {
+            coupledIteration(x, u, y, n, m);
+            if (recordBranch && u[0] > 1.0)
+              y[0] += u[0];
+            return 0;
+          },
+          [recordBranch](adouble *x, adouble *u, adouble *y, int n, int m) {
+            ++activeIterationCalls;
+            coupledIteration(x, u, y, n, m);
+            if (recordBranch && u[0] > 1.0)
+              y[0] += u[0];
+            return 0;
+          },
+          coupledNorm,
+          coupledNorm,
+          1e-13,
+          1e-13,
+          200,
+          200,
+          x.data(),
+          u.data(),
+          y.data(),
+          2,
+          2};
       BOOST_REQUIRE(ADOLC::FpIteration::fp_iteration<
                         ADOLC::FpIteration::FpMode::secondOrder>(problem) > 0);
     } else {
