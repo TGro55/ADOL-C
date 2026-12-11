@@ -5,3 +5,7 @@ add_subdirectory(doc)
 if(ENABLE_DOCEXA OR ENABLE_ADDEXA OR ENABLE_PAREXA)
   add_subdirectory(examples)
 endif()
+
+if(ENABLE_BENCH)
+    add_subdirectory(benchmark)
+endif()

@@ -109,6 +109,15 @@ option(ENABLE_CLANG_TIDY "Run clang-tidy during ADOL-C builds" FALSE)
 add_feature_info(ENABLE_CLANG_TIDY ENABLE_CLANG_TIDY
                  "run clang-tidy during ADOL-C builds")
 
+# build benchmark for ADOL-C
+option(ENABLE_BENCH "Build the ADOL-C benchmark" OFF)
+
+set(BENCHMARK_RESULTS_DIR
+    "${CMAKE_BINARY_DIR}/benchmark-results"
+    CACHE PATH
+    "Directory where benchmark results are stored"
+)
+
 
 # definition of library target
 # ----------------------------

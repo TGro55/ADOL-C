@@ -34,64 +34,38 @@ jobs:
         run: |
           cmake -S current -B build-current \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=$PWD/install-current
+            -DENABLE_BENCH=1 \
+            -DBENCHMARK_RESULTS_DIR=$PWD/benchmark-results
 
           cmake --build build-current -j$(nproc)
-          cmake --install build-current
 
       - name: Build master branch
         run: |
           cmake -S master -B build-master \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=$PWD/install-master
+            -DENABLE_BENCH=1 \
+            -DBENCHMARK_RESULTS_DIR=$PWD/benchmark-results
 
           cmake --build build-master -j$(nproc)
-          cmake --install build-master
-
-      - name: Build benchmark against current branch
-        run: |
-          g++ current/ADOL-C/benchmark/benchmark.cpp \
-            -std=c++20 \
-            -Iinstall-current/include \
-            -Linstall-current/lib \
-            -Wl,-rpath,$PWD/install-current/lib \
-            -ladolc \
-            -o benchmark-current
-
-      - name: Build benchmark against master
-        run: |
-          g++ current/ADOL-C/benchmark/benchmark.cpp \
-            -std=c++20 \
-            -Iinstall-master/include \
-            -Linstall-master/lib \
-            -Wl,-rpath,$PWD/install-master/lib \
-            -ladolc \
-            -o benchmark-master
-        
-      - name: Build benchmark comparator
-        run: |
-          g++ current/ADOL-C/benchmark/compareBenchmarks.cpp \
-            -std=c++20 \
-            -o compareBenchmarks 
 
       - name: Run current benchmark
         run: |
           echo "===== Current branch ====="
-          ./benchmark-current -o current_branch.txt
+          ./build-current/benchmark/benchmark -o current_branch.txt
 
       - name: Run master benchmark
         run: |
           echo "===== Master branch ====="
-          ./benchmark-master -o master_branch.txt
+          ./build-master/benchmark/benchmark -o master_branch.txt
       
       - name: Compare Benchmarks
         id: compare
         run: |
           set +e
 
-          ./compareBenchmarks \
-          -baseline master_branch.txt \
-          -update current_branch.txt
+          ./build-current/benchmark/compareBenchmarks \
+          -baseline benchmark-results/master_branch.txt \
+          -update benchmark-results/current_branch.txt
 
           comparison=$?
 
@@ -103,7 +77,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-comparison-result
-          path: master_branch_compared_to_current_branch.md
+          path: benchmark-results/master_branch_compared_to_current_branch.md
           retention-days: 7
 
   print-Results:
@@ -121,7 +95,7 @@ jobs:
         if: always()
         with:
           message-path: |
-            master_branch_compared_to_current_branch.md
+            benchmark-results/master_branch_compared_to_current_branch.md
   
   check-verdict:
     needs: benchmark
