@@ -51,6 +51,7 @@ metadata records where each forward or reverse sweep must find the next block.
 | `ADOL-C/src/sparse` | (ColPack-backed) sparse recovery | `sparse_jac` |
 | `ADOL-C/src/externfcts*.cpp` | external differentiated function support | `reg_ext_fct`, `call_ext_fct` |
 | `ADOL-C/boost-test` | unit, regression, integration, sparse, and thread-safety tests | tests closest to the methods of interest |
+| `ADOL-C/benchmark` | benchmarking general ADOL-C | ADOL-C's own benchmarking @ref benchmark |
 | `ADOL-C/doc/doxygen` | generated API pages and compiled documentation tutorials | this guide and @ref tutorials |
 
 ## Recording lifecycle
